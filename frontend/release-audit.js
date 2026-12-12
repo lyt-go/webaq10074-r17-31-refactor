@@ -1,5 +1,6 @@
-import { availableReleases, downloadReceipt, issueReceipt, readReceipts } from './release-evidence.js';
+import { availableReleases, downloadReceipt, issueReceipt, readReceipt } from './release-evidence.js';
 import { formatPosition, locateFrame, readReleaseDirectory } from './release-package.js';
+import { importPublicNoticeBundle } from './notices.js';
 import { createReview, downloadReview } from './maintenance-store.js';
 import { compareReader, recheckReader } from './release-comparison.js';
 import { fetchCabinetDirectory, fetchCabinetOrder } from './release-media-cabinet.js';
@@ -164,6 +165,16 @@ async function selectPublication(readFiles) {
     publication = verified;
     const { version, buildId, files } = verified.manifest;
     publicResult.textContent = `${version} 已核对 ${files.length} 个公开文件。`;
+    // 公开目录若随包带有读者简报数据，读回本机；回执仍需另行验收签发。
+    const noticeFile = verified.files.get('reader-notices.json');
+    if (noticeFile) {
+      try {
+        importPublicNoticeBundle(JSON.parse(await noticeFile.text()));
+      } catch (error) {
+        publicResult.textContent = error.message;
+        return;
+      }
+    }
     fileList.replaceChildren(...files.map(entry => {
       const item = document.createElement('li');
       item.textContent = entry.path;
@@ -172,7 +183,7 @@ async function selectPublication(readFiles) {
     showOptions();
     if (!availableReleases().has(version)) receiptResult.textContent = '请先在发布列表登记该版本。';
     void updateComparison();
-    const previous = readReceipts()[version];
+    const previous = readReceipt(version, buildId);
     if (previous?.buildId === buildId) {
       receipt = previous;
       download.disabled = false;

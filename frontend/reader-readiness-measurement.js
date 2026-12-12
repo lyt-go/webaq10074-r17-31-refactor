@@ -17,7 +17,8 @@ function inspectReader(frame, readerUrl, notice) {
   const served = navigation?.responseStatus === undefined || navigation.responseStatus === 200;
   const scriptReady = Boolean(script?.responseEnd && (script.responseStatus === undefined || script.responseStatus === 200));
   const domMatches = Boolean(article?.textContent.trim() && article.innerHTML === notice.markup
-    && readerVersion?.value === notice.version);
+    && (readerVersion?.value === notice.version
+      || readerVersion?.value === `${notice.version}/${notice.buildId}`));
   return {
     notice: noticeIdentity(notice),
     checkedAt: new Date().toISOString(),

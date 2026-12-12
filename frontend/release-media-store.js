@@ -1,5 +1,5 @@
 import { confirmDelivery, createDelivery, readDelivery } from './handover-store.js';
-import { readReceipts, readRecords } from './release-evidence.js';
+import { readReceipt, readRecords } from './release-evidence.js';
 import { readReleaseDirectory } from './release-package.js';
 
 const STORAGE = 'release-verify-desk:media-intake';
@@ -41,7 +41,7 @@ export async function readPublicMedia(directory) {
 
 export function matchesMediaDirectory(order, media) {
   if (!order || !media || order.delivery.version !== media.version || order.delivery.buildId !== media.buildId ||
-      order.manifestDigest !== media.manifestDigest || readReceipts()[media.version]?.buildId !== media.buildId) {
+      order.manifestDigest !== media.manifestDigest || readReceipt(media.version, media.buildId)?.buildId !== media.buildId) {
     return false;
   }
   if (order.formatVersion === 1) return true;

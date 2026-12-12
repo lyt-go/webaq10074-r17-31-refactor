@@ -1,6 +1,6 @@
 import { renderBulletin } from './bulletin.js';
 import { readableNotices } from './notices.js';
-import { readReceipts } from './release-evidence.js';
+import { readReceipt } from './release-evidence.js';
 import { acceptMediaOrder, issueMediaOrder, matchesMediaDirectory, priorMediaIntake, readMediaOrder,
   readPublicMedia } from './release-media-store.js';
 import { downloadJSON } from './json-download.js';
@@ -80,7 +80,7 @@ directory.addEventListener('change', async () => {
   try {
     const candidate = await readPublicMedia(files);
     if (directory.files[0] !== selected) return;
-    if (readReceipts()[candidate.version]?.buildId !== candidate.buildId) {
+    if (readReceipt(candidate.version, candidate.buildId)?.buildId !== candidate.buildId) {
       throw new Error('请先在本机验收并签发这份公开目录。');
     }
     media = candidate;

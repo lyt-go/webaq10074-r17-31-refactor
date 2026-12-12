@@ -1,5 +1,5 @@
 import { downloadJSON } from './json-download.js';
-import { readableNotices } from './notices.js';
+import { noticeForVersion, readableNotices } from './notices.js';
 import { openAttachment } from './reader-attachment.js';
 import { guideMatchesNotice, GUIDE_TOPICS, guidesForSite, guideTitle, importGuideCatalog,
   readGuideCatalog, registerGuide } from './reader-guides.js';
@@ -46,7 +46,10 @@ function refreshChoices() {
 }
 
 function selectedNotice() {
-  return readableNotices().find(notice => notice.version === el('version').value);
+  const value = el('version').value;
+  const slash = value.lastIndexOf('/');
+  return slash < 0 ? noticeForVersion(value)
+    : noticeForVersion(value.slice(0, slash), value.slice(slash + 1));
 }
 
 function exportableGuides() {
@@ -60,7 +63,9 @@ function refreshExport() {
 }
 
 if (edit) {
-  el('version').replaceChildren(...readableNotices().map(notice => new Option(notice.version, notice.version)));
+  el('version').replaceChildren(...readableNotices().map(notice =>
+    new Option(`${notice.version}（构建 ${notice.buildId.slice(0, 8)}…）`,
+      `${notice.version}/${notice.buildId}`)));
   el('version').addEventListener('change', refreshExport);
   el('site').addEventListener('input', refreshExport);
   el('register').addEventListener('submit', event => {

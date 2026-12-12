@@ -1,4 +1,4 @@
-import { readReceipts, readRecords } from './release-evidence.js';
+import { readReceipt, readRecords } from './release-evidence.js';
 
 const HANDOVERS = 'release-verify-desk:site-handover';
 const VALID_BUILD = /^[a-f\d]{64}$/;
@@ -59,7 +59,7 @@ export function confirmDelivery(site, delivery, visibleMarkup) {
   if (delivery.transfer && delivery.transfer.site !== site.trim()) {
     throw new Error('该移交件指定了其他接手站点。');
   }
-  const receipt = readReceipts()[delivery.version];
+  const receipt = readReceipt(delivery.version, delivery.buildId);
   if (receipt?.buildId !== delivery.buildId) throw new Error('请先在接收设备核验并签发同一构建的公开回执。');
   const record = { site: site.trim(), ...createDelivery(delivery, visibleMarkup), receivedAt: new Date().toISOString() };
   if (delivery.transfer) record.transfer = delivery.transfer;

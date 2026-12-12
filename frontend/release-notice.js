@@ -1,9 +1,9 @@
 import { renderBulletin } from './bulletin.js';
-import { readableNotices } from './notices.js';
 import { createDelivery, downloadDelivery } from './handover-store.js';
 import { CORRECTION_PREFIX, correctionPublication, readCorrection, submitCorrection } from './notice-corrections.js';
 import { ATTACHMENT_STORAGE, attachmentFor, openAttachment } from './reader-attachment.js';
 import { createReaderArrival } from './reader-arrival.js';
+import { currentBuildId, loadPublicNotices, noticeOptionValue, pickNotice } from './reader-publication.js';
 
 const version = document.querySelector('#reader-version');
 const requestedVersion = new URLSearchParams(location.search).get('version') ?? '';
@@ -34,6 +34,14 @@ let displayedAttachmentKey = '';
 let selectedAttachment;
 let attachmentRequest;
 let lookedUpId;
+let availableNotices = [];
+let refreshToken = 0;
+
+function selectedVersion() {
+  // 选项值为 “版本/构建”；兼容只带版本的旧查询参数。
+  const slash = version.value.lastIndexOf('/');
+  return slash < 0 ? version.value : version.value.slice(0, slash);
+}
 
 function showCorrectionResult() {
   correctionPublished.hidden = true;
@@ -95,7 +103,9 @@ function refreshAttachment(notice) {
 }
 
 function showNotice() {
-  const notice = readableNotices().find(entry => entry.version === version.value);
+  const buildId = currentBuildId();
+  const notice = pickNotice(availableNotices, selectedVersion(), buildId)
+    ?? availableNotices.find(entry => noticeOptionValue(entry) === version.value);
   displayedNotice = notice;
   arrival.refresh(notice);
   refreshAttachment(notice);
@@ -110,11 +120,26 @@ function showNotice() {
   renderBulletin(noticeArticle, notice.markup);
 }
 
-function refresh() {
-  const selected = version.value || requestedVersion;
-  const notices = readableNotices();
-  version.replaceChildren(...notices.map(notice => new Option(notice.version, notice.version)));
-  if (notices.some(notice => notice.version === selected)) version.value = selected;
+async function refresh() {
+  const token = ++refreshToken;
+  const previous = version.value;
+  status.textContent = '正在加载正式简报。';
+  let notices;
+  try {
+    notices = await loadPublicNotices();
+  } catch {
+    notices = [];
+  }
+  if (token !== refreshToken) return;
+  availableNotices = notices;
+  version.replaceChildren(...notices.map(notice =>
+    new Option(notice.version, noticeOptionValue(notice))));
+  const wanted = requestedVersion
+    ? notices.find(notice => notice.version === requestedVersion
+        && (!currentBuildId() || notice.buildId === currentBuildId()))
+      ?? notices.find(notice => notice.version === requestedVersion)
+    : notices.find(notice => noticeOptionValue(notice) === previous);
+  if (wanted) version.value = noticeOptionValue(wanted);
   showNotice();
 }
 
@@ -206,12 +231,13 @@ window.addEventListener('storage', event => {
     if (event.key === CORRECTION_PREFIX + lookedUpId) showCorrectionResult();
     return;
   }
-  refresh();
+  void refresh();
   showCorrectionResult();
 });
 version.addEventListener('change', showNotice);
 download.addEventListener('click', () => {
-  const current = readableNotices().find(entry => entry.version === version.value);
+  const current = pickNotice(availableNotices, selectedVersion(), currentBuildId())
+    ?? availableNotices.find(entry => noticeOptionValue(entry) === version.value);
   if (current) downloadDelivery(createDelivery(current, noticeArticle.innerHTML));
 });
-refresh();
+void refresh();

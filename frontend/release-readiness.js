@@ -1,4 +1,4 @@
-import { readableNotices } from './notices.js';
+import { noticeOption, readableNotices, selectedNotice } from './notices.js';
 import { continueService } from './reader-service-state.js';
 import { measureReader } from './reader-readiness-measurement.js';
 import { readerWatchPlans, recordWatchReport } from './reader-watch-plan.js';
@@ -22,8 +22,11 @@ let measuring = false;
 function showReleases() {
   const current = release.value;
   const notices = readableNotices();
-  release.replaceChildren(...notices.map(notice => new Option(notice.version, notice.version)));
-  if (notices.some(notice => notice.version === current)) release.value = current;
+  release.replaceChildren(...notices.map(notice => {
+    const option = noticeOption(notice);
+    return new Option(option.label, option.value);
+  }));
+  if (notices.some(notice => noticeOption(notice).value === current)) release.value = current;
   run.disabled = measuring || !notices.length;
   if (!notices.length && !measuring) result.textContent = '先在编辑台正式发布一份读者简报。';
 }
@@ -38,7 +41,7 @@ function showPlans() {
 
 function showSmoke() {
   const selected = smoke.value;
-  const notice = readableNotices().find(item => item.version === release.value);
+  const notice = selectedNotice(release.value);
   const records = acceptedSmokeFor(notice);
   smoke.replaceChildren(new Option('选择可接手的冒烟验收', ''), ...records.map(record =>
     new Option(record.project + ' · ' + record.acceptedAt, record.id)));
@@ -83,7 +86,7 @@ release.addEventListener('change', clearObservation);
 watchPlan.addEventListener('change', clearObservation);
 
 run.addEventListener('click', async () => {
-  const notice = readableNotices().find(item => item.version === release.value);
+  const notice = selectedNotice(release.value);
   if (!notice || measuring) return;
   const selectedPlan = readerWatchPlans().find(plan => plan.id === watchPlan.value);
   if (watchPlan.value && !selectedPlan) {

@@ -1,5 +1,5 @@
 import { readReleaseDirectory } from './release-package.js';
-import { readableNotices } from './notices.js';
+import { noticeOption, readableNotices, selectedNotice } from './notices.js';
 import { downloadJSON } from './json-download.js';
 import { PLAN_ATTACHMENTS, activateResourcePlan, createResourcePlan, readResourcePlan, resourcePlanFor, resourcePlanPath } from './reader-resource-plan-store.js';
 
@@ -20,7 +20,10 @@ let confirmed;
 
 function refreshReleases() {
   const current = release.value;
-  release.replaceChildren(...readableNotices().map(notice => new Option(notice.version, notice.version)));
+  release.replaceChildren(...readableNotices().map(notice => {
+    const option = noticeOption(notice);
+    return new Option(option.label, option.value);
+  }));
   if (Array.from(release.options).some(option => option.value === current)) release.value = current;
   create.disabled = !verified || !release.value;
 }
@@ -73,7 +76,7 @@ directory.addEventListener('change', async () => {
 
 element('plan-create').addEventListener('submit', event => {
   event.preventDefault();
-  const notice = readableNotices().find(item => item.version === release.value);
+  const notice = selectedNotice(release.value);
   if (!notice || !verified) return;
   const status = element('create-status');
   try {

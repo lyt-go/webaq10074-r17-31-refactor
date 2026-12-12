@@ -30,7 +30,8 @@ export function submitCorrection(source, comment) {
   if (!message || message.length > 200) {
     throw new Error('勘误说明须在 1 到 200 个字以内。');
   }
-  const current = readableNotices().find(notice => notice.version === source.version);
+  const current = readableNotices().find(notice => notice.version === source.version
+    && notice.buildId === source.buildId);
   if (!sameNotice(current, source)) {
     throw new Error('正式简报已更新。请核对当前正文后重新提出勘误。');
   }
@@ -55,7 +56,8 @@ export function completeCorrection(correction, notice) {
 
 export function reviewCorrectionAgainstCurrent(id, notice) {
   const correction = readCorrection(id);
-  const current = readableNotices().find(entry => entry.version === notice?.version);
+  const current = readableNotices().find(entry => entry.version === notice?.version
+    && entry.buildId === notice?.buildId);
   if (!correction || correction.resolved || !sameNotice(notice, current)
       || correction.source.version !== notice.version || sameNotice(correction.source, notice)) {
     throw new Error('原勘误或现刊有变化，请重新核对。');

@@ -1,4 +1,4 @@
-import { readReceipts, readRecords } from './release-evidence.js';
+import { readReceipt, readRecords } from './release-evidence.js';
 import { createDelivery, readDelivery } from './handover-store.js';
 import { ATTACHMENTS } from './reader-attachment.js';
 
@@ -74,7 +74,7 @@ export function verifyResourcePlan(plan, manifest, site) {
   const { delivery } = plan;
   if (site.trim() !== plan.site) throw new Error('请选择指定接手站的资源计划。');
   if (manifest.version !== delivery.version || manifest.buildId !== delivery.buildId ||
-      readReceipts()[delivery.version]?.buildId !== delivery.buildId) {
+      readReceipt(delivery.version, delivery.buildId)?.buildId !== delivery.buildId) {
     throw new Error('请先在本站验收签发计划所对应的公开目录。');
   }
   const expected = selectedFiles(manifest, plan.files.map(file => file.name));

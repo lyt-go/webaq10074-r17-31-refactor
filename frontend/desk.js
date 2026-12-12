@@ -1,6 +1,9 @@
 import { renderBulletin } from './bulletin.js';
-import { NOTICE_STORAGE_KEY, publishNotice, readableNotices, withdrawNotice } from './notices.js';
-import { readReceipts } from './release-evidence.js';
+import {
+  NOTICE_STORAGE_KEY, PUBLIC_NOTICE_FILE, exportPublicNoticeBundle, findNotice,
+  publishNotice, withdrawNotice,
+} from './notices.js';
+import { listReceipts, readReceipt } from './release-evidence.js';
 import {
   CORRECTION_PREFIX, completeCorrection, corrections, readCorrection, reviewCorrectionAgainstCurrent, sameNotice,
 } from './notice-corrections.js';
@@ -36,9 +39,30 @@ document.querySelector('#save').addEventListener('click', () => {
   renderBulletin(article, draft.value);
 });
 
+function optionValue(notice) {
+  return `${notice.version}/${notice.buildId}`;
+}
+
+function selectedReceipt() {
+  const [version, buildId] = version.value.split('/');
+  return readReceipt(version, buildId) ?? undefined;
+}
+
+function selectedNotice() {
+  const receipt = selectedReceipt();
+  return receipt ? findNotice(receipt.version, receipt.buildId) : undefined;
+}
+
 function loadVersions() {
   const current = version.value;
-  const options = Object.keys(readReceipts()).map(key => new Option(key, key));
+  const receipts = listReceipts().sort((first, second) => first.issuedAt.localeCompare(second.issuedAt));
+  const options = receipts.map(receipt => {
+    const notice = findNotice(receipt.version, receipt.buildId);
+    const label = notice
+      ? `${receipt.version}（构建 ${receipt.buildId.slice(0, 8)}…，已发布）`
+      : `${receipt.version}（构建 ${receipt.buildId.slice(0, 8)}…）`;
+    return new Option(label, `${receipt.version}/${receipt.buildId}`);
+  });
   version.replaceChildren(...options);
   if (options.some(option => option.value === current)) version.value = current;
   publish.disabled = options.length === 0;
@@ -51,7 +75,7 @@ function showCorrection() {
   correctionDetail.textContent = correction
     ? `${correction.source.version} 于 ${correction.source.publishedAt} 发布：${correction.message}`
     : '';
-  const current = readableNotices().find(notice => notice.version === version.value);
+  const current = selectedNotice();
   const recheck = correction && !correction.resolved && current
     && correction.source.version === current.version && !sameNotice(correction.source, current);
   recheckEdition = recheck ? current : undefined;
@@ -108,7 +132,7 @@ publish.addEventListener('click', () => {
   const selectedCorrection = correctionChoice.value;
   const correction = selectedCorrection ? readCorrection(selectedCorrection) : undefined;
   if (selectedCorrection) {
-    const current = readableNotices().find(notice => notice.version === version.value);
+    const current = selectedNotice();
     if (!correction || correction.resolved ||
         (!sameNotice(current, correction.source) && !sameNotice(current, correction.reviewedAgainst))) {
       result.textContent = '这条勘误与当前正式稿不一致，请核对后重新选择。';
@@ -120,7 +144,8 @@ publish.addEventListener('click', () => {
     }
   }
 
-  const notice = publishNotice(version.value, article.innerHTML);
+  const receipt = selectedReceipt();
+  const notice = publishNotice(receipt.version, article.innerHTML, receipt.buildId);
   if (!notice) {
     result.textContent = '当前版本的公开回执已失效。';
     return;
@@ -135,8 +160,30 @@ publish.addEventListener('click', () => {
 });
 
 withdraw.addEventListener('click', () => {
-  result.textContent = withdrawNotice(version.value) ? `${version.value} 读者简报已撤回。` : '该版本尚无读者简报。';
+  const receipt = selectedReceipt();
+  if (!receipt) {
+    result.textContent = '请先选择已签发验收的构建。';
+    return;
+  }
+  result.textContent = withdrawNotice(receipt.version, receipt.buildId)
+    ? `${receipt.version} 该构建的读者简报已撤回。` : '该构建尚无读者简报。';
+  loadVersions();
   showCorrection();
+});
+
+document.querySelector('#export-reader-bundle').addEventListener('click', () => {
+  const bundle = exportPublicNoticeBundle();
+  if (!bundle.notices.length) {
+    result.textContent = '还没有可随公开目录制包的正式简报。';
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)],
+    { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = PUBLIC_NOTICE_FILE;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 for (const [key, item] of Object.entries(ATTACHMENTS)) {
@@ -146,9 +193,9 @@ for (const [key, item] of Object.entries(ATTACHMENTS)) {
 attachmentFallback.value = 'accessible';
 attachmentForm.addEventListener('submit', event => {
   event.preventDefault();
-  const notice = readableNotices().find(entry => entry.version === version.value);
+  const notice = selectedNotice();
   if (!notice) {
-    attachmentStatus.textContent = '请先正式发布所选版本。';
+    attachmentStatus.textContent = '请先正式发布所选构建。';
     return;
   }
   try {

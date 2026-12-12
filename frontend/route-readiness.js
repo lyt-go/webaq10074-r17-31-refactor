@@ -1,5 +1,5 @@
 import { readRecords } from './release-evidence.js';
-import { readableNotices } from './notices.js';
+import { noticeOption, readableNotices, selectedNotice } from './notices.js';
 import { downloadJSON } from './json-download.js';
 import { renderBulletin } from './bulletin.js';
 import { confirmDelivery, createDelivery, downloadDelivery, readDelivery } from './handover-store.js';
@@ -105,7 +105,7 @@ function refreshDeploymentPaths() {
 
 function refreshSelections() {
   setOptions(alias, [...new Set(aliasRows().map(row => row['公开路径']))]);
-  setOptions(release, readableNotices().map(notice => notice.version));
+  setOptions(release, readableNotices().map(notice => noticeOption(notice).value));
   run.disabled = !alias.value || !release.value;
   requestAccept.disabled = run.disabled;
   deployment.disabled = run.disabled;
@@ -166,7 +166,8 @@ function verifyInBrowser(record) {
         const sameReader = loaded.origin === url.origin && (direct || redirected)
           && loaded.searchParams.get('version') === record.version;
         if (!sameReader || (status !== undefined && status !== 200) ||
-          document?.querySelector('#reader-version')?.value !== record.version ||
+          ![record.version, `${record.version}/${record.buildId}`]
+            .includes(document?.querySelector('#reader-version')?.value) ||
           article?.innerHTML !== notice.markup || !article.textContent.trim() || !isCurrent(record)) {
           throw new Error('公开地址未打开对应的正式读者正文。');
         }
@@ -191,7 +192,7 @@ function verifyInBrowser(record) {
 }
 
 function selectedRoute() {
-  const notice = readableNotices().find(item => item.version === release.value);
+  const notice = selectedNotice(release.value);
   if (!notice || !hasAlias(alias.value)) return;
   const { version, buildId, publishedAt } = notice;
   return { path: alias.value, version, buildId, publishedAt };
